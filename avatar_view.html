@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Clara Avatar</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: transparent;
+        }
+
+        #canvas {
+            width: 100vw;
+            height: 100vh;
+            display: block;
+        }
+    </style>
+</head>
+
+<body>
+    <canvas id="canvas"></canvas>
+
+    <!-- LOAD SCRIPTS DYNAMICALLY -->
+    <script>
+        // Use relative paths or a base URL determined by where the HTML is served.
+        // Since we are loading this as a local file, we can just point to relative paths 
+        // IF the HTML is in the same dir as the static folder.
+        // But the HTML is in backend/, so static/ is a sibling.
+        // Let's use absolute paths injected by Python or cleaner relative paths.
+
+        // Assuming file structure:
+        // backend/
+        //   avatar_view.html
+        //   static/
+        //     lib/
+        //       live2d.min.js
+        //       pixi.min.js
+        //     models/
+
+        const scripts = [
+            "./static/lib/live2d.min.js",
+            "./static/lib/live2dcubismcore.min.js",
+            "./static/lib/pixi.min.js",
+            "./static/lib/pixi-live2d-display.min.js"
+        ];
+
+        function loadScript(src) {
+            return new Promise((resolve, reject) => {
+                const script = document.createElement('script');
+                script.src = src;
+                script.onload = resolve;
+                script.onerror = reject;
+                document.head.appendChild(script);
+            });
+        }
+
+        async function init() {
+            try {
+                for (const src of scripts) {
+                    await loadScript(src);
+                    console.log("Loaded:", src);
+                }
+
+                startApp();
+            } catch (e) {
+                console.error("Failed to load scripts:", e);
+                document.body.innerHTML += `<div style="color:red">Script Load Error: ${e.message}</div>`;
+            }
+        }
+
+        function startApp() {
+            // Make PIXI global
+            window.PIXI = PIXI;
+            PIXI.live2d.Live2DModel.registerTicker(PIXI.Ticker);
+
+            window.app = new PIXI.Application({
+                view: document.getElementById('canvas'),
+                autoStart: true,
+                resizeTo: window,
+                backgroundAlpha: 0
+            });
+
+            // Load model
+            const modelUrl = "./static/models/Alexia/Alexia.model3.json";
+            loadModel(modelUrl);
+
+            window.addEventListener('resize', () => resizeModel());
+        }
+
+        let currentModel = null;
+
+        async function loadModel(url) {
+            try {
+                const model = await PIXI.live2d.Live2DModel.from(url);
+                currentModel = model;
+                window.app.stage.addChild(model);
+                resizeModel();
+                setEmotion('neutral');
+                console.log("Model loaded successfully");
+            } catch (e) {
+                console.error("Error loading model:", e);
+                document.body.innerHTML += `<div style="color:red">Model Error: ${e.message}</div>`;
+            }
+        }
+
+        function resizeModel() {
+            if (!currentModel || !window.app) return;
+            const scaleX = window.app.screen.width / currentModel.width;
+            const scaleY = window.app.screen.height / currentModel.height;
+            const scale = Math.min(scaleX, scaleY) * 0.9; // Scale it nicely
+            currentModel.scale.set(scale);
+            currentModel.anchor.set(0.5, 0.5);
+            currentModel.x = window.app.screen.width / 2;
+            currentModel.y = window.app.screen.height / 2 + (window.app.screen.height * 0.1); // Move down a bit
+        }
+
+        function setEmotion(emotion) {
+            if (!currentModel) return;
+            const emotionMap = {
+                'happy': 'h', 'sad': 'sq', 'stressed': 'yjys1',
+                'confused': 'dyj', 'neutral': 'bbt', 'concerned': 'wh'
+            };
+            const exp = emotionMap[emotion] || 'bbt';
+            currentModel.expression(exp);
+
+            // Add some random motion if available
+            currentModel.motion('dh');
+        }
+
+        window.setEmotion = setEmotion;
+
+        // Start initialization
+        init();
+    </script>
+</body>
+
+</html>
